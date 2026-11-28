@@ -50,10 +50,16 @@
             margin-top: 10px; padding: 8px; background: #eef6fc;
             border-left: 4px solid #0275d8; border-radius: 4px; font-size: 12px; line-height: 1.5;
         }
+     
+        html, body { height: auto; min-height: 100%; }
+        #map { height: 650px; }
+        .filter-panel { position: static; width: auto; max-height: none; margin: 12px; box-sizing: border-box; }
+        #stats-section { padding: 16px; font-family: Arial, sans-serif; }
+        .sp-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,420px),1fr)) !important; }
     </style>
 </head>
 <body>
-    <div id="map"></div>
+
 
     <div class="filter-panel" id="filterPanel">
         <h3>🔍 交通事故條件篩選器</h3>
@@ -83,6 +89,11 @@
         </div>
     </div>
 
+    <div id="map"></div>
+    <section id="stats-section"><h2>事故統計分析</h2><div id="statsPanel"></div></section>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
+    <script src="accident_stats.js"></script>
+    <script src="stats_panel.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
@@ -134,7 +145,10 @@
             if (currentClusterLayer) { map.removeLayer(currentClusterLayer); currentClusterLayer = null; }
         }
 
+        var filterVersion = 0;
+        StatsPanel.mount(document.getElementById("statsPanel"));
         async function runFilter() {
+            var version = ++filterVersion;
             var statusBox = document.getElementById('statusBox');
             var yrVal = document.getElementById('selYear').value;
             var distVal = document.getElementById('selDistrict').value;
@@ -155,22 +169,20 @@
                         statusBox.innerHTML = '⏳ 正在載入 <b>' + y + ' 年</b>資料 (' + (i + 1) + '/' + targetYears.length + ')...';
                     }
                     var yrRows = await loadYearScript(y);
+                    if (version !== filterVersion) return;
                     dataset = dataset.concat(yrRows);
                 }
             } catch (err) {
+                if (version !== filterVersion) return;
                 statusBox.innerHTML = '<span style="color:#d9534f;">⚠️ 資料檔載入失敗，請確認所有 data_20xx.js 與 index.html 放在同一個資料夾內。</span>';
                 return;
             }
 
-            var filtered = dataset.filter(function(r) {
-                if (distVal !== 'ALL' && r[3] !== parseInt(distVal)) return false;
-                if (vehVal !== 'ALL' && r[4] !== parseInt(vehVal)) return false;
-                if (perVal !== 'ALL' && r[5] !== parseInt(perVal)) return false;
-                if (weaVal !== 'ALL' && r[6] !== parseInt(weaVal)) return false;
-                if (catVal === 'A1' && r[7] !== 1) return false;
-                if (catVal === 'A2' && r[7] !== 0) return false;
-                return true;
-            });
+            if (version !== filterVersion) return;
+            var filters = {year: yrVal, district: distVal, vehicle: vehVal,
+                           period: perVal, weather: weaVal, category: catVal};
+            var filtered = AccidentStats.filterRows(dataset, filters);
+            AccidentStats.publish(filtered, dataset, filters);
 
             clearLayers();
 
@@ -229,6 +241,8 @@
 
         document.getElementById('btnApply').addEventListener('click', runFilter);
         document.getElementById('btnReset').addEventListener('click', function() {
+            ++filterVersion;
+            AccidentStats.reset();
             document.getElementById('selYear').value = 'ALL';
             document.getElementById('selDistrict').value = 'ALL';
             document.getElementById('selVehicle').value = 'ALL';
