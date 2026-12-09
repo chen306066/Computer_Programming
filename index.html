@@ -11,7 +11,7 @@
         html, body, #map { height: 100%; width: 100%; margin: 0; padding: 0; }
         .filter-panel {
             position: fixed; top: 15px; right: 15px; z-index: 1000;
-            background: rgba(255, 255, 255, 0.96); padding: 15px 17px;
+            background: rgba(255, 255, 255, 0.96); padding: 14px 16px;
             border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,0.22);
             width: 280px; font-family: "Microsoft JhengHei", Arial, sans-serif;
             font-size: 13px; color: #333; max-height: 92vh; overflow-y: auto;
@@ -20,7 +20,7 @@
             margin: 0 0 10px 0; font-size: 15px; color: #1a252f;
             border-bottom: 2px solid #0275d8; padding-bottom: 6px;
         }
-        .filter-group { margin-bottom: 9px; }
+        .filter-group { margin-bottom: 8px; }
         .filter-group label { display: block; font-weight: bold; margin-bottom: 3px; color: #444; font-size: 12px; }
         .filter-group select {
             width: 100%; padding: 5px 8px; border: 1px solid #ccc;
@@ -28,14 +28,29 @@
         }
         .layer-toggles {
             background: #f8f9fa; padding: 8px 10px; border-radius: 6px;
-            border: 1px solid #e9ecef; margin: 10px 0;
+            border: 1px solid #e9ecef; margin: 8px 0;
         }
         .layer-toggles label {
             display: flex; align-items: center; gap: 6px; margin-bottom: 5px;
             cursor: pointer; font-weight: bold;
         }
         .layer-toggles label:last-child { margin-bottom: 0; }
-        .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+        .legend-box {
+            background: #ffffff; border: 1px solid #e0e0e0; border-radius: 6px;
+            padding: 7px 10px; margin-bottom: 8px; font-size: 12px;
+        }
+        .legend-title { font-weight: bold; color: #555; margin-bottom: 5px; }
+        .legend-item { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+        .legend-item:last-child { margin-bottom: 0; }
+        .dot-a1 {
+            display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+            background-color: #e34a33; border: 2px solid #fff; box-shadow: 0 0 3px rgba(0,0,0,0.5);
+        }
+        .dot-a2 {
+            display: inline-block; width: 11px; height: 11px; border-radius: 50%;
+            background-color: #2b8cbe; border: 2px solid #fff; box-shadow: 0 0 3px rgba(0,0,0,0.5);
+        }
+        .btn-row { display: flex; gap: 8px; margin-top: 8px; }
         .btn-apply {
             flex: 2; background-color: #0275d8; color: white; border: none;
             padding: 8px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 13px;
@@ -47,7 +62,7 @@
         }
         .btn-reset:hover { background-color: #5a6268; }
         .status-box {
-            margin-top: 10px; padding: 8px; background: #eef6fc;
+            margin-top: 8px; padding: 8px; background: #eef6fc;
             border-left: 4px solid #0275d8; border-radius: 4px; font-size: 12px; line-height: 1.5;
         }
     </style>
@@ -74,6 +89,11 @@
             <label><input type="checkbox" id="chkHeatmap" checked> 🔥 顯示事故熱度圖</label>
             <label><input type="checkbox" id="chkMarkers" checked> 📌 顯示詳細資訊點（含街景）</label>
         </div>
+        <div class="legend-box">
+            <div class="legend-title">📌 地圖標記圖例</div>
+            <div class="legend-item"><span class="dot-a1"></span> <span><b>A1 類</b>：死亡事故（24小時內死亡）</span></div>
+            <div class="legend-item"><span class="dot-a2"></span> <span><b>A2 類</b>：受傷事故（人員受傷）</span></div>
+        </div>
         <div class="btn-row">
             <button type="button" class="btn-apply" id="btnApply">套用篩選</button>
             <button type="button" class="btn-reset" id="btnReset">清除重設</button>
@@ -93,7 +113,7 @@
 
         var map = L.map('map').setView([25.0478, 121.5319], 12);
         L.tileLayer('https://wmts.nlsc.gov.tw/wmts/EMAP8/default/GoogleMapsCompatible/{z}/{y}/{x}', {
-            attribution: '&copy; <a href="https://maps.nlsc.gov.tw/">國土測繪中心 (NLSC)</a>'
+            attribution: '&copy; <a href="https://maps.nlsc.gov.tw/" target="_blank" rel="noopener noreferrer">國土測繪中心 (NLSC)</a>'
         }).addTo(map);
 
         var panel = document.getElementById('filterPanel');
@@ -113,6 +133,14 @@
             html: "<div style='background-color:#e34a33;width:15px;height:15px;border-radius:50%;border:2px solid white;box-shadow:0 0 5px rgba(0,0,0,0.7);'></div>",
             iconSize: [17, 17], iconAnchor: [8, 8]
         });
+
+        // 嘗試突破內嵌 iframe 限制開啟外部新分頁
+        function openExternalUrl(url) {
+            var win = window.open(url, '_blank', 'noopener,noreferrer');
+            if (!win && window.top) {
+                try { window.top.open(url, '_blank'); } catch (e) {}
+            }
+        }
 
         // 動態按需載入指定年份的 JS 檔案（每個僅約 2.5 MB）
         function loadYearScript(yr) {
@@ -208,8 +236,8 @@
                                        '<b>天候／路型：</b>' + d[12] + '<br>' +
                                        '<b>主要肇因：</b><span style="color:#c9302c;font-weight:bold;">' + d[13] + '</span><br>' +
                                        '<hr style="margin:5px 0;border:0.5px solid #eee;">' +
-                                       '<a href="' + gmap + '" target="_blank" style="color:#0275d8;font-weight:bold;text-decoration:none;">📍 Google Maps</a> | ' +
-                                       '<a href="' + street + '" target="_blank" style="color:#5cb85c;text-decoration:none;">👀 實景街景</a>' +
+                                       '<a href="' + gmap + '" target="_blank" rel="noopener noreferrer" onclick="openExternalUrl(this.href); return false;" style="color:#0275d8;font-weight:bold;text-decoration:none;">📍 Google Maps</a> | ' +
+                                       '<a href="' + street + '" target="_blank" rel="noopener noreferrer" onclick="openExternalUrl(this.href); return false;" style="color:#5cb85c;text-decoration:none;">👀 實景街景</a>' +
                                        '</div>';
                             L.popup({ maxWidth: 270 })
                              .setLatLng(e.target.getLatLng())
