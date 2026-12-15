@@ -314,6 +314,37 @@
         });
     }
 
+    // ===== 座標可疑檢查 =====
+    // 原始資料有少數事故的座標定位錯誤（地點文字正確、座標落在別處）。
+    // 同一個路口或巷弄的事故座標應該集中在一起，所以把每一筆和同組其他事故的座標中位數比較，
+    // 離太遠的標為「座標可能有誤」。只檢查路口和巷弄；很長的道路本來就分散，不檢查。
+    var SUSPECT_DIST = { intersection: 300, lane: 800 };   // 公尺
+    function locationChecker(rows) {
+        var groups = {};
+        for (var i = 0; i < rows.length; i++) {
+            var pk = placeKey(rows[i][10]);
+            var kind = pk.type === 'intersection' ? 'intersection' : (/巷$/.test(pk.key) ? 'lane' : null);
+            if (!kind) continue;
+            var g = groups[kind + '|' + pk.key] || (groups[kind + '|' + pk.key] = { kind: kind, lats: [], lngs: [] });
+            g.lats.push(rows[i][0]); g.lngs.push(rows[i][1]);
+        }
+        Object.keys(groups).forEach(function (k) {
+            var g = groups[k];
+            g.n = g.lats.length;
+            if (g.n >= 3) { g.lat = median(g.lats); g.lng = median(g.lngs); }
+            g.lats = g.lngs = null;
+        });
+        // 回傳檢查函式：可疑時回傳 { distance: 公尺, others: 同組其他筆數 }，否則回傳 null
+        return function (r) {
+            var pk = placeKey(r[10]);
+            var kind = pk.type === 'intersection' ? 'intersection' : (/巷$/.test(pk.key) ? 'lane' : null);
+            var g = kind && groups[kind + '|' + pk.key];
+            if (!g || g.n < 3) return null;
+            var dist = Math.sqrt(Math.pow((r[0] - g.lat) * 111000, 2) + Math.pow((r[1] - g.lng) * 101000, 2));
+            return dist > SUSPECT_DIST[kind] ? { distance: Math.round(dist), others: g.n - 1 } : null;
+        };
+    }
+
     function filterRows(rows, f) {
         f = f || {};
         var road = f.road ? normalizePlace(f.road) : '';
@@ -343,6 +374,7 @@
         normalizeCause: normalizeCause,
         normalizePlace: normalizePlace,
         placeKey: placeKey,
+        locationChecker: locationChecker,
         publish: function (filtered, dataset, filters) {
             var stats = compute(filtered, dataset, filters);
             emit(stats);

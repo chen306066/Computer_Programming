@@ -114,6 +114,7 @@
         .page-section { padding: 48px 0 8px 0; scroll-margin-top: 60px; }
         .section-title { margin: 0 0 6px 0; font-size: 24px; color: var(--navy-800); }
         .section-desc { margin: 0 0 20px 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
+        .map-note { margin: 10px 0 0 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
 
         .year-range { display: flex; align-items: center; gap: 6px; }
         .year-range select { flex: 1; min-width: 0; }
@@ -262,6 +263,7 @@
             </div>
                 <div id="map"></div>
             </div>
+            <p class="map-note">⚠️ 原始資料中有少數事故的座標定位有誤（地點文字正確，但座標落在別處），地圖位置請以詳細資訊中的「地點」文字為準；系統判斷可疑的點，會在詳細資訊中另外標示。</p>
         </section>
 
         <section class="page-section" id="analysis-section">
@@ -341,6 +343,7 @@
         }
 
         var filterVersion = 0;
+        var locCheck = null, locCheckKey = null;   // 座標可疑檢查
         StatsPanel.mount(document.getElementById("statsPanel"));
         async function runFilter() {
             var version = ++filterVersion;
@@ -382,6 +385,9 @@
             var filters = {yearFrom: yrFrom, yearTo: yrTo, district: distVal, vehicle: vehVal,
                            period: perVal, weather: weaVal, category: catVal, road: roadVal};
             var filtered = AccidentStats.filterRows(dataset, filters);
+            // 座標可疑檢查：用所選年份的全部資料當比較基準，年份沒變就沿用
+            var yearsKey = targetYears.join(',');
+            if (locCheckKey !== yearsKey) { locCheck = AccidentStats.locationChecker(dataset); locCheckKey = yearsKey; }
             AccidentStats.publish(filtered, dataset, filters);
 
             clearLayers();
@@ -423,6 +429,14 @@
                                        '<a href="' + gmap + '" target="_blank" style="color:#0275d8;font-weight:bold;text-decoration:none;">📍 Google Maps</a> | ' +
                                        '<a href="' + street + '" target="_blank" style="color:#5cb85c;text-decoration:none;">👀 實景街景</a>' +
                                        '</div>';
+                            var sus = locCheck ? locCheck(d) : null;
+                            if (sus) {
+                                var warn = '<div style="background:#fff8e1;border:1px solid #ffe082;border-radius:4px;padding:6px 8px;margin:6px 0;font-size:12px;line-height:1.5;">' +
+                                           '⚠️ <b>座標可能有誤</b>：同一地點的其他 ' + sus.others + ' 筆事故大多集中在約 ' +
+                                           (sus.distance >= 1000 ? (sus.distance / 1000).toFixed(1) + ' 公里' : sus.distance + ' 公尺') +
+                                           '外，這個點可能是原始資料定位錯誤，請以上方「地點」文字為準。</div>';
+                                html = html.replace('<hr style="margin:5px 0;border:0.5px solid #eee;">', warn + '<hr style="margin:5px 0;border:0.5px solid #eee;">');
+                            }
                             L.popup({ maxWidth: 270 })
                              .setLatLng(e.target.getLatLng())
                              .setContent(html)
