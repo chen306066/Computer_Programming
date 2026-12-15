@@ -3,12 +3,12 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>台北市交通事故熱點與多條件分析地圖 (2016–2025)</title>
+    <title>台北市傷亡道路交通事故熱點分析 (2016–2025)</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.css" />
     <style>
-        html, body, #map { height: 100%; width: 100%; margin: 0; padding: 0; }
+        /* ===== 篩選器原本的樣式 ===== */
         .filter-panel {
             position: fixed; top: 15px; right: 15px; z-index: 1000;
             background: rgba(255, 255, 255, 0.96); padding: 15px 17px;
@@ -50,47 +50,212 @@
             margin-top: 10px; padding: 8px; background: #eef6fc;
             border-left: 4px solid #0275d8; border-radius: 4px; font-size: 12px; line-height: 1.5;
         }
-     
-        html, body { height: auto; min-height: 100%; }
-        #map { height: 650px; }
-        .filter-panel { position: static; width: auto; max-height: none; margin: 12px; box-sizing: border-box; }
-        #stats-section { padding: 16px; font-family: Arial, sans-serif; }
-        .sp-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,420px),1fr)) !important; }
+
+        /* ===== 整體網站版面（參考 Wix 版本） ===== */
+        :root {
+            --navy-900: #0b1626; --navy-800: #12233b; --navy-700: #1b3354;
+            --blue: #2f6bff; --blue-dark: #1f52d6; --page-bg: #eef1f5;
+            --text: #1d2530; --muted: #5b6573;
+        }
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            margin: 0; background: var(--page-bg); color: var(--text);
+            font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", Arial, sans-serif;
+        }
+        .container { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+
+        /* 頂部導覽列 */
+        .site-nav {
+            position: sticky; top: 0; z-index: 2000;
+            background: rgba(11, 22, 38, 0.92); backdrop-filter: blur(6px);
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+        }
+        .site-nav .container { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+        .site-nav .brand { color: #fff; font-weight: bold; font-size: 16px; text-decoration: none; letter-spacing: 1px; }
+        .site-nav ul { list-style: none; display: flex; gap: 22px; margin: 0; padding: 0; }
+        .site-nav a.nav-link { color: #c9d4e3; text-decoration: none; font-size: 14px; }
+        .site-nav a.nav-link:hover { color: #fff; }
+
+        /* 標題區 */
+        .hero {
+            position: relative; overflow: hidden; color: #fff;
+            background:
+                radial-gradient(ellipse at 75% 30%, rgba(47,107,255,0.35), transparent 55%),
+                radial-gradient(ellipse at 15% 85%, rgba(0,200,255,0.18), transparent 50%),
+                linear-gradient(160deg, var(--navy-700) 0%, var(--navy-900) 70%);
+        }
+        .hero::before {   /* 淡淡的城市網格 */
+            content: ""; position: absolute; inset: 0; opacity: 0.18;
+            background-image:
+                linear-gradient(rgba(120,170,255,0.35) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(120,170,255,0.35) 1px, transparent 1px);
+            background-size: 44px 44px;
+            mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent);
+            -webkit-mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent);
+        }
+        .hero .container { position: relative; padding-top: 96px; padding-bottom: 104px; }
+        .hero .accent { width: 64px; height: 4px; background: var(--blue); border-radius: 2px; margin-bottom: 22px; }
+        .hero h1 { margin: 0 0 18px 0; font-size: clamp(30px, 4.6vw, 48px); line-height: 1.25; letter-spacing: 2px; }
+        .hero p { margin: 0 0 32px 0; max-width: 640px; font-size: 16px; line-height: 1.8; color: #d7e0ec; }
+        .hero .btn-hero {
+            display: inline-block; background: var(--blue); color: #fff; text-decoration: none;
+            padding: 12px 28px; border-radius: 6px; font-size: 15px; font-weight: bold;
+            box-shadow: 0 6px 20px rgba(47,107,255,0.35);
+        }
+        .hero .btn-hero:hover { background: var(--blue-dark); }
+        .hero .meta { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 10px; }
+        .hero .meta span {
+            font-size: 13px; color: #c9d4e3; border: 1px solid rgba(255,255,255,0.18);
+            border-radius: 999px; padding: 4px 12px; background: rgba(255,255,255,0.04);
+        }
+
+        /* 各區塊 */
+        .page-section { padding: 48px 0 8px 0; scroll-margin-top: 60px; }
+        .section-title { margin: 0 0 6px 0; font-size: 24px; color: var(--navy-800); }
+        .section-desc { margin: 0 0 20px 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
+
+        /* 熱點地圖：左邊篩選器、右邊地圖 */
+        .map-layout { display: grid; grid-template-columns: 300px 1fr; gap: 18px; align-items: start; }
+        .filter-panel {
+            position: sticky; top: 72px; right: auto; width: auto; max-height: calc(100vh - 88px);
+            margin: 0; box-shadow: 0 2px 10px rgba(15,30,60,0.08); border: 1px solid #e1e6ee;
+        }
+        #map {
+            height: 680px; width: 100%; border-radius: 12px; overflow: hidden;
+            border: 1px solid #d5dce6; box-shadow: 0 2px 10px rgba(15,30,60,0.08);
+        }
+
+        /* 統計分析 */
+        #stats-section { padding: 0; font-family: inherit; }
+        #stats-section > h2 { display: none; }   /* 標題改由區塊標題呈現 */
+        .sp-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)) !important; }
+
+        /* 自動市政分析（由 municipal_analysis.js 動態加在統計區塊後面） */
+        #stats-section + section {
+            margin: 28px 0 0 0 !important; padding: 24px 26px !important;
+            border-radius: 12px !important; border: 1px solid #e1e6ee;
+            box-shadow: 0 2px 10px rgba(15,30,60,0.06);
+        }
+        #stats-section + section h2 { margin-top: 0; color: var(--navy-800); }
+        #stats-section + section button {
+            background: #fff; color: var(--blue-dark); border: 1px solid var(--blue);
+            border-radius: 6px; padding: 7px 14px; font-size: 13px; cursor: pointer; margin: 2px 4px 2px 0;
+            font-family: inherit;
+        }
+        #stats-section + section button:hover { background: #eef3ff; }
+        #stats-section + section #ma-run, #stats-section + section #ma-copy { background: var(--blue); color: #fff; }
+        #stats-section + section #ma-run:hover, #stats-section + section #ma-copy:hover { background: var(--blue-dark); }
+        #stats-section + section a { color: var(--blue-dark); }
+        #ma-output:not(:empty) {
+            margin-top: 14px; padding: 16px 18px; background: #f6f8fb;
+            border-left: 4px solid var(--blue); border-radius: 6px;
+        }
+
+        /* 頁尾 */
+        .site-footer { margin-top: 56px; background: var(--navy-900); color: #c9d4e3; }
+        .site-footer .container { display: grid; grid-template-columns: 2fr 1fr; gap: 32px; padding-top: 36px; padding-bottom: 36px; }
+        .site-footer h4 { margin: 0 0 8px 0; color: #fff; font-size: 15px; }
+        .site-footer p { margin: 0; font-size: 13px; line-height: 1.8; }
+        .site-footer a { color: #8fb3ff; }
+
+        /* 窄螢幕 */
+        @media (max-width: 900px) {
+            .map-layout { grid-template-columns: 1fr; }
+            .filter-panel { position: static; max-height: none; }
+            #map { height: 520px; }
+            .site-nav ul { gap: 14px; }
+            .site-footer .container { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 600px) {
+            .site-nav ul { display: none; }
+            .hero .container { padding-top: 64px; padding-bottom: 72px; }
+            .container { padding: 0 16px; }
+        }
     </style>
 </head>
 <body>
+    <nav class="site-nav">
+        <div class="container">
+            <a class="brand" href="#top">台北傷亡道路交通事故</a>
+            <ul>
+                <li><a class="nav-link" href="#map-section">熱點地圖</a></li>
+                <li><a class="nav-link" href="#analysis-section">統計與市政分析</a></li>
+                <li><a class="nav-link" href="#about">資料來源</a></li>
+            </ul>
+        </div>
+    </nav>
 
+    <header class="hero" id="top">
+        <div class="container">
+            <div class="accent"></div>
+            <h1>台北市傷亡道路交通事故<br>熱點分析</h1>
+            <p>本研究以台北市政府資料開放平臺之傷亡道路交通事故資料為基礎，透過空間熱點分析找出高風險路段與路口，作為改善交通安全的參考依據。</p>
+            <a class="btn-hero" href="#map-section">查看熱點地圖</a>
+            <div class="meta">
+                <span>資料期間 2016–2025</span>
+                <span>A1 死亡 / A2 受傷事故</span>
+                <span>台北市 12 行政區</span>
+            </div>
+        </div>
+    </header>
 
-    <div class="filter-panel" id="filterPanel">
-        <h3>🔍 交通事故條件篩選器</h3>
-        <div class="filter-group"><label>📅 發生年份</label><select id="selYear"><option value="ALL">全部年份 (2016–2025)</option><option value="2025">2025 年</option><option value="2024">2024 年</option><option value="2023">2023 年</option><option value="2022">2022 年</option><option value="2021">2021 年</option><option value="2020">2020 年</option><option value="2019">2019 年</option><option value="2018">2018 年</option><option value="2017">2017 年</option><option value="2016">2016 年</option></select></div>
-        <div class="filter-group"><label>📍 行政區域</label><select id="selDistrict"><option value="ALL">全台北市（全部 12 區）</option><option value="0">中山區</option><option value="1">中正區</option><option value="2">信義區</option><option value="3">內湖區</option><option value="4">北投區</option><option value="5">南港區</option><option value="6">士林區</option><option value="7">大同區</option><option value="8">大安區</option><option value="9">文山區</option><option value="10">松山區</option><option value="11">萬華區</option></select></div>
-        <div class="filter-group"><label>🛵 交通工具（第一當事人）</label><select id="selVehicle"><option value="ALL">全部交通工具</option><option value="0">機車</option><option value="1">小客車</option><option value="2">大客／貨車</option><option value="3">慢車／自行車</option><option value="4">行人</option><option value="5">其他／未知</option></select></div>
-        <div class="filter-group"><label>⏰ 發生時段</label><select id="selPeriod"><option value="ALL">全時段（24 小時）</option><option value="0">清晨 (04-06時)</option><option value="1">上午通勤 (07-11時)</option><option value="2">下午 (12-16時)</option><option value="3">傍晚尖峰 (17-19時)</option><option value="4">夜間深夜 (20-03時)</option></select></div>
-        <div class="filter-group"><label>🌦️ 天候狀況</label><select id="selWeather"><option value="ALL">全部天候狀況</option><option value="0">晴</option><option value="1">陰</option><option value="2">雨</option><option value="3">其他／未知</option></select></div>
-        <div class="filter-group">
-            <label>🚨 事故類別</label>
-            <select id="selCategory">
-                <option value="ALL">全部類別 (A1 死亡 + A2 受傷)</option>
-                <option value="A1">僅 A1 類（死亡事故）</option>
-                <option value="A2">僅 A2 類（受傷事故）</option>
-            </select>
-        </div>
-        <div class="layer-toggles">
-            <label><input type="checkbox" id="chkHeatmap" checked> 🔥 顯示事故熱度圖</label>
-            <label><input type="checkbox" id="chkMarkers" checked> 📌 顯示詳細資訊點（含街景）</label>
-        </div>
-        <div class="btn-row">
-            <button type="button" class="btn-apply" id="btnApply">套用篩選</button>
-            <button type="button" class="btn-reset" id="btnReset">清除重設</button>
-        </div>
-        <div class="status-box" id="statusBox">
-            💡 系統已就緒！請選擇條件後點擊<b>「套用篩選」</b>。
-        </div>
-    </div>
+    <main class="container">
+        <section class="page-section" id="map-section">
+            <h2 class="section-title">台北道路交通事故熱點地圖</h2>
+            <p class="section-desc">選擇條件後點擊「套用篩選」，地圖會顯示符合條件的事故熱度與詳細資訊點，下方的統計與市政分析也會同步更新。</p>
+            <div class="map-layout">
+            <div class="filter-panel" id="filterPanel">
+                <h3>🔍 交通事故條件篩選器</h3>
+                <div class="filter-group"><label>📅 發生年份</label><select id="selYear"><option value="ALL">全部年份 (2016–2025)</option><option value="2025">2025 年</option><option value="2024">2024 年</option><option value="2023">2023 年</option><option value="2022">2022 年</option><option value="2021">2021 年</option><option value="2020">2020 年</option><option value="2019">2019 年</option><option value="2018">2018 年</option><option value="2017">2017 年</option><option value="2016">2016 年</option></select></div>
+                <div class="filter-group"><label>📍 行政區域</label><select id="selDistrict"><option value="ALL">全台北市（全部 12 區）</option><option value="0">中山區</option><option value="1">中正區</option><option value="2">信義區</option><option value="3">內湖區</option><option value="4">北投區</option><option value="5">南港區</option><option value="6">士林區</option><option value="7">大同區</option><option value="8">大安區</option><option value="9">文山區</option><option value="10">松山區</option><option value="11">萬華區</option></select></div>
+                <div class="filter-group"><label>🛵 交通工具（第一當事人）</label><select id="selVehicle"><option value="ALL">全部交通工具</option><option value="0">機車</option><option value="1">小客車</option><option value="2">大客／貨車</option><option value="3">慢車／自行車</option><option value="4">行人</option><option value="5">其他／未知</option></select></div>
+                <div class="filter-group"><label>⏰ 發生時段</label><select id="selPeriod"><option value="ALL">全時段（24 小時）</option><option value="0">清晨 (04-06時)</option><option value="1">上午通勤 (07-11時)</option><option value="2">下午 (12-16時)</option><option value="3">傍晚尖峰 (17-19時)</option><option value="4">夜間深夜 (20-03時)</option></select></div>
+                <div class="filter-group"><label>🌦️ 天候狀況</label><select id="selWeather"><option value="ALL">全部天候狀況</option><option value="0">晴</option><option value="1">陰</option><option value="2">雨</option><option value="3">其他／未知</option></select></div>
+                <div class="filter-group">
+                    <label>🚨 事故類別</label>
+                    <select id="selCategory">
+                        <option value="ALL">全部類別 (A1 死亡 + A2 受傷)</option>
+                        <option value="A1">僅 A1 類（死亡事故）</option>
+                        <option value="A2">僅 A2 類（受傷事故）</option>
+                    </select>
+                </div>
+                <div class="layer-toggles">
+                    <label><input type="checkbox" id="chkHeatmap" checked> 🔥 顯示事故熱度圖</label>
+                    <label><input type="checkbox" id="chkMarkers" checked> 📌 顯示詳細資訊點（含街景）</label>
+                </div>
+                <div class="btn-row">
+                    <button type="button" class="btn-apply" id="btnApply">套用篩選</button>
+                    <button type="button" class="btn-reset" id="btnReset">清除重設</button>
+                </div>
+                <div class="status-box" id="statusBox">
+                    💡 系統已就緒！請選擇條件後點擊<b>「套用篩選」</b>。
+                </div>
+            </div>
+                <div id="map"></div>
+            </div>
+        </section>
 
-    <div id="map"></div>
-    <section id="stats-section"><h2>事故統計分析</h2><div id="statsPanel"></div></section>
+        <section class="page-section" id="analysis-section">
+            <h2 class="section-title">事故統計分析</h2>
+            <p class="section-desc">依照熱點地圖目前的篩選條件，統計事故件數、死傷人數與各類別分布。</p>
+            <section id="stats-section"><h2>事故統計分析</h2><div id="statsPanel"></div></section>
+        </section>
+    </main>
+
+    <footer class="site-footer" id="about">
+        <div class="container">
+            <div>
+                <h4>資料來源</h4>
+                <p>本網站分析資料取自<a href="https://data.taipei/" target="_blank" rel="noopener noreferrer">臺北市政府資料開放平臺（Taipei City Open Data）</a>，依政府資料開放授權條款使用。</p>
+            </div>
+            <div>
+                <h4>製作團隊</h4>
+                <p>第十組</p>
+            </div>
+        </div>
+    </footer>
+
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
     <script src="accident_stats.js"></script>
     <script src="stats_panel.js"></script>
