@@ -115,8 +115,20 @@
         .section-title { margin: 0 0 6px 0; font-size: 24px; color: var(--navy-800); }
         .section-desc { margin: 0 0 20px 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
 
-        /* 熱點地圖：左邊篩選器、右邊地圖 */
-        .map-layout { display: grid; grid-template-columns: 300px 1fr; gap: 18px; align-items: start; }
+        .year-range { display: flex; align-items: center; gap: 6px; }
+        .year-range select { flex: 1; min-width: 0; }
+        .year-range span { font-size: 12px; color: #666; }
+        .year-range [hidden], .year-hint[hidden] { display: none !important; }
+        .year-hint { font-size: 11px; color: #888; margin-top: 3px; }
+        .filter-group input[type="search"] {
+            width: 100%; padding: 5px 8px; border: 1px solid #ccc; border-radius: 5px;
+            font-size: 13px; font-family: inherit; box-sizing: border-box;
+        }
+
+        /* 熱點地圖：左邊地圖、右邊篩選器 */
+        .map-layout { display: grid; grid-template-columns: 1fr 300px; gap: 18px; align-items: start; }
+        .map-layout #map { order: 1; }
+        .map-layout .filter-panel { order: 2; }
         .filter-panel {
             position: sticky; top: 72px; right: auto; width: auto; max-height: calc(100vh - 88px);
             margin: 0; box-shadow: 0 2px 10px rgba(15,30,60,0.08); border: 1px solid #e1e6ee;
@@ -147,6 +159,9 @@
         #stats-section + section #ma-run, #stats-section + section #ma-copy { background: var(--blue); color: #fff; }
         #stats-section + section #ma-run:hover, #stats-section + section #ma-copy:hover { background: var(--blue-dark); }
         #stats-section + section a { color: var(--blue-dark); }
+        #stats-section + section .sp-pop .pop-close {   /* 排行榜小框的關閉鈕不套用上面的按鈕樣式 */
+            border: none; background: none; padding: 2px 6px; margin: 0; color: #888; font-size: 20px;
+        }
         #ma-output:not(:empty) {
             margin-top: 14px; padding: 16px 18px; background: #f6f8fb;
             border-left: 4px solid var(--blue); border-radius: 6px;
@@ -162,6 +177,7 @@
         /* 窄螢幕 */
         @media (max-width: 900px) {
             .map-layout { grid-template-columns: 1fr; }
+            .map-layout .filter-panel { order: 0; }   /* 窄螢幕時篩選器放在地圖上方 */
             .filter-panel { position: static; max-height: none; }
             #map { height: 520px; }
             .site-nav ul { gap: 14px; }
@@ -194,7 +210,6 @@
             <a class="btn-hero" href="#map-section">查看熱點地圖</a>
             <div class="meta">
                 <span>資料期間 2016–2025</span>
-                <span>A1 死亡 / A2 受傷事故</span>
                 <span>台北市 12 行政區</span>
             </div>
         </div>
@@ -207,8 +222,21 @@
             <div class="map-layout">
             <div class="filter-panel" id="filterPanel">
                 <h3>🔍 交通事故條件篩選器</h3>
-                <div class="filter-group"><label>📅 發生年份</label><select id="selYear"><option value="ALL">全部年份 (2016–2025)</option><option value="2025">2025 年</option><option value="2024">2024 年</option><option value="2023">2023 年</option><option value="2022">2022 年</option><option value="2021">2021 年</option><option value="2020">2020 年</option><option value="2019">2019 年</option><option value="2018">2018 年</option><option value="2017">2017 年</option><option value="2016">2016 年</option></select></div>
+                <div class="filter-group">
+                    <label>📅 發生年份</label>
+                    <div class="year-range">
+                        <select id="selYearFrom" aria-label="發生年份"><option value="ALL" selected>全部年份 (2016–2025)</option><option value="2016">2016 年</option><option value="2017">2017 年</option><option value="2018">2018 年</option><option value="2019">2019 年</option><option value="2020">2020 年</option><option value="2021">2021 年</option><option value="2022">2022 年</option><option value="2023">2023 年</option><option value="2024">2024 年</option><option value="2025">2025 年</option></select>
+                        <span id="yearToSep" hidden>至</span>
+                        <select id="selYearTo" aria-label="結束年份" hidden><option value="2016">2016 年</option><option value="2017">2017 年</option><option value="2018">2018 年</option><option value="2019">2019 年</option><option value="2020">2020 年</option><option value="2021">2021 年</option><option value="2022">2022 年</option><option value="2023">2023 年</option><option value="2024">2024 年</option><option value="2025">2025 年</option></select>
+                    </div>
+                    <div class="year-hint" id="yearHint" hidden>要看多年，請把右邊改成結束年份</div>
+                </div>
                 <div class="filter-group"><label>📍 行政區域</label><select id="selDistrict"><option value="ALL">全台北市（全部 12 區）</option><option value="0">中山區</option><option value="1">中正區</option><option value="2">信義區</option><option value="3">內湖區</option><option value="4">北投區</option><option value="5">南港區</option><option value="6">士林區</option><option value="7">大同區</option><option value="8">大安區</option><option value="9">文山區</option><option value="10">松山區</option><option value="11">萬華區</option></select></div>
+                <div class="filter-group">
+                    <label for="txtRoad">🔎 路名搜尋</label>
+                    <input type="search" id="txtRoad" placeholder="例如：指南路一段" autocomplete="off">
+                    <div class="year-hint">只顯示地點含有這個路名的事故，國字或數字段號都可以</div>
+                </div>
                 <div class="filter-group"><label>🛵 交通工具（第一當事人）</label><select id="selVehicle"><option value="ALL">全部交通工具</option><option value="0">機車</option><option value="1">小客車</option><option value="2">大客／貨車</option><option value="3">慢車／自行車</option><option value="4">行人</option><option value="5">其他／未知</option></select></div>
                 <div class="filter-group"><label>⏰ 發生時段</label><select id="selPeriod"><option value="ALL">全時段（24 小時）</option><option value="0">清晨 (04-06時)</option><option value="1">上午通勤 (07-11時)</option><option value="2">下午 (12-16時)</option><option value="3">傍晚尖峰 (17-19時)</option><option value="4">夜間深夜 (20-03時)</option></select></div>
                 <div class="filter-group"><label>🌦️ 天候狀況</label><select id="selWeather"><option value="ALL">全部天候狀況</option><option value="0">晴</option><option value="1">陰</option><option value="2">雨</option><option value="3">其他／未知</option></select></div>
@@ -257,6 +285,7 @@
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
+    <script src="cause_mapping.js"></script>
     <script src="accident_stats.js"></script>
     <script src="stats_panel.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -306,6 +335,7 @@
         }
 
         function clearLayers() {
+            if (typeof focusMarker !== 'undefined' && focusMarker) { map.removeLayer(focusMarker); focusMarker = null; }
             if (currentHeatLayer) { map.removeLayer(currentHeatLayer); currentHeatLayer = null; }
             if (currentClusterLayer) { map.removeLayer(currentClusterLayer); currentClusterLayer = null; }
         }
@@ -315,16 +345,21 @@
         async function runFilter() {
             var version = ++filterVersion;
             var statusBox = document.getElementById('statusBox');
-            var yrVal = document.getElementById('selYear').value;
+            // 年份：選「全部年份」就是 2016–2025；選了某一年則看「起始年～結束年」
+            var yrFrom = document.getElementById('selYearFrom').value;
+            var yrTo = document.getElementById('selYearTo').value;
+            if (yrFrom === 'ALL') { yrFrom = ALL_YEARS[0]; yrTo = ALL_YEARS[ALL_YEARS.length - 1]; }
+            if (+yrFrom > +yrTo) yrTo = yrFrom;
             var distVal = document.getElementById('selDistrict').value;
             var vehVal = document.getElementById('selVehicle').value;
             var perVal = document.getElementById('selPeriod').value;
             var weaVal = document.getElementById('selWeather').value;
             var catVal = document.getElementById('selCategory').value;
+            var roadVal = document.getElementById('txtRoad').value.trim();
             var showHeat = document.getElementById('chkHeatmap').checked;
             var showMarkers = document.getElementById('chkMarkers').checked;
 
-            var targetYears = (yrVal === 'ALL') ? ALL_YEARS : [yrVal];
+            var targetYears = ALL_YEARS.filter(function(y) { return +y >= +yrFrom && +y <= +yrTo; });
             var dataset = [];
 
             try {
@@ -344,8 +379,8 @@
             }
 
             if (version !== filterVersion) return;
-            var filters = {year: yrVal, district: distVal, vehicle: vehVal,
-                           period: perVal, weather: weaVal, category: catVal};
+            var filters = {yearFrom: yrFrom, yearTo: yrTo, district: distVal, vehicle: vehVal,
+                           period: perVal, weather: weaVal, category: catVal, road: roadVal};
             var filtered = AccidentStats.filterRows(dataset, filters);
             AccidentStats.publish(filtered, dataset, filters);
 
@@ -401,15 +436,83 @@
                 }
             }
 
+            if (roadVal && count === 0) {
+                statusMsg += '<br><span style="color:#d9534f;">找不到地點含有「' + roadVal.replace(/[<>&"]/g, '') +
+                             '」的事故，請確認路名，或放寬其他條件。</span>';
+            }
             statusBox.innerHTML = statusMsg;
+            fitMapToResults(filtered, distVal !== 'ALL' || roadVal !== '');
         }
+
+        // 年份選單：一開始只有一格；選了某一年後才出現第二格（結束年份），並預設同一年
+        function syncYearTo() {
+            var fromSel = document.getElementById('selYearFrom');
+            var toSel = document.getElementById('selYearTo');
+            var single = fromSel.value === 'ALL';
+            var wasHidden = toSel.hidden;
+            toSel.hidden = single;
+            document.getElementById('yearToSep').hidden = single;
+            document.getElementById('yearHint').hidden = single;
+            if (single) return;
+            for (var i = 0; i < toSel.options.length; i++) {   // 結束年份不能早於起始年份
+                toSel.options[i].disabled = +toSel.options[i].value < +fromSel.value;
+            }
+            if (wasHidden || +toSel.value < +fromSel.value) toSel.value = fromSel.value;
+        }
+        document.getElementById('selYearFrom').addEventListener('change', syncYearTo);
+        syncYearTo();
+
+        // ===== 地圖自動移到篩選結果 =====
+        // 選了行政區或搜尋路名時，把地圖移到符合條件的事故範圍；
+        // 改回全台北市（且沒有搜尋路名）時，回到原本的全市視角。
+        var DEFAULT_VIEW = { center: [25.0478, 121.5319], zoom: 12 };
+        var mapIsFocused = false;
+        function fitMapToResults(rows, shouldFocus) {
+            if (shouldFocus && rows.length > 0) {
+                // 少數座標可能標錯在很遠的地方，資料夠多時去掉最外圍 1% 再算範圍，避免地圖被拉得太大
+                var lats = rows.map(function(r) { return r[0]; }).sort(function(a, b) { return a - b; });
+                var lngs = rows.map(function(r) { return r[1]; }).sort(function(a, b) { return a - b; });
+                var cut = rows.length >= 100 ? Math.floor(rows.length * 0.01) : 0;
+                var bounds = L.latLngBounds(
+                    [lats[cut], lngs[cut]],
+                    [lats[lats.length - 1 - cut], lngs[lngs.length - 1 - cut]]
+                );
+                map.fitBounds(bounds, { padding: [30, 30], maxZoom: 17 });
+                mapIsFocused = true;
+            } else if (!shouldFocus && mapIsFocused) {
+                map.setView(DEFAULT_VIEW.center, DEFAULT_VIEW.zoom);
+                mapIsFocused = false;
+            }
+        }
+
+        // ===== 危險熱點排行榜：點「地圖上查看」時，捲到地圖並移到該地點 =====
+        var focusMarker = null;
+        window.addEventListener('accident-focus', function(e) {
+            var p = e.detail;
+            if (!p || p.lat == null || p.lng == null) return;
+            document.getElementById('map-section').scrollIntoView({ behavior: 'smooth' });
+            map.setView([p.lat, p.lng], 18);
+            mapIsFocused = true;
+            if (focusMarker) map.removeLayer(focusMarker);
+            focusMarker = L.circle([p.lat, p.lng], { radius: 40, color: '#e34a33', weight: 3, fillOpacity: 0.08 })
+                .addTo(map)
+                .bindTooltip(p.label, { permanent: true, direction: 'top', offset: [0, -10] });
+        });
+
+        // 在路名搜尋框按 Enter 也會套用篩選
+        document.getElementById('txtRoad').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') { e.preventDefault(); runFilter(); }
+        });
 
         document.getElementById('btnApply').addEventListener('click', runFilter);
         document.getElementById('btnReset').addEventListener('click', function() {
             ++filterVersion;
             AccidentStats.reset();
-            document.getElementById('selYear').value = 'ALL';
+            document.getElementById('selYearFrom').value = 'ALL';
+            syncYearTo();
             document.getElementById('selDistrict').value = 'ALL';
+            document.getElementById('txtRoad').value = '';
+            if (mapIsFocused) { map.setView(DEFAULT_VIEW.center, DEFAULT_VIEW.zoom); mapIsFocused = false; }
             document.getElementById('selVehicle').value = 'ALL';
             document.getElementById('selPeriod').value = 'ALL';
             document.getElementById('selWeather').value = 'ALL';
